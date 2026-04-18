@@ -6,6 +6,15 @@ import React, {
   useTransition,
 } from "react";
 
+import NavBar from "./components/NavBar";
+import HomePage from "./components/HomePage";
+import MetricCard from "./components/MetricCard";
+import Badge from "./components/Badge";
+import Panel from "./components/Panel";
+import StepCard from "./components/StepCard";
+import AnalysisSnapshot from "./components/AnalysisSnapshot";
+import Sparkline from "./components/Sparkline";
+
 const STORAGE_KEY = "reviewiq:workspace:v1";
 const API_BASE = import.meta.env.VITE_API_BASE || "/api";
 const MIN_PROCESSING_MS = 2200;
@@ -191,11 +200,15 @@ function sentimentTone(score) {
 }
 
 function sentimentColor(score) {
-  if (score >= 0.6) return "#33d17a";
-  if (score >= 0.25) return "#55d6be";
-  if (score > -0.25) return "#8ca0be";
-  if (score > -0.6) return "#ffb020";
-  return "#ff6b5e";
+  // Map numeric sentiment score to a color for visualizations
+  if (score === null || score === undefined || Number.isNaN(Number(score)))
+    return "#8ca0be";
+  const s = Number(score);
+  if (s >= 0.6) return "#33d17a"; // very positive
+  if (s >= 0.25) return "#55d6be"; // positive
+  if (s > -0.25) return "#8ca0be"; // neutral
+  if (s > -0.6) return "#ffb020"; // mildly negative
+  return "#ff6b5e"; // very negative
 }
 
 function softenColor(color, alpha = 0.16) {
@@ -288,327 +301,6 @@ function setHashView(view) {
   if (window.location.hash !== hash) {
     window.location.hash = hash;
   }
-}
-
-function MetricCard({ label, value, tone = "neutral" }) {
-  return (
-    <div className="panel metric-card">
-      <div className="metric-label">{label}</div>
-      <div
-        className="metric-value"
-        style={{ color: tone === "accent" ? "var(--accent)" : undefined }}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function Badge({ tone = "neutral", children }) {
-  return <span className={`badge ${tone}`}>{children}</span>;
-}
-
-function Panel({ title, subtitle, actions, children, className = "" }) {
-  return (
-    <section className={`panel ${className}`.trim()}>
-      <div className="panel-head">
-        <div className="substack">
-          <h3>{title}</h3>
-          {subtitle ? <p>{subtitle}</p> : null}
-        </div>
-        {actions ? <div>{actions}</div> : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function StepCard({ index, title, text }) {
-  return (
-    <article className="step-card">
-      <div className="step-index">{index}</div>
-      <div className="step-copy">
-        <div className="step-title">{title}</div>
-        <div className="step-text">{text}</div>
-      </div>
-    </article>
-  );
-}
-
-function AnalysisSnapshot({
-  issue,
-  analysisEngine,
-  reviewCount,
-  fallbackUsed,
-  sourceIcon,
-}) {
-  const hasIssue = Boolean(issue);
-  const priority = issue?.priority || "READY";
-  const impactValue = hasIssue ? formatNumber(issue.impact_score, 0) : "—";
-  const headline = hasIssue
-    ? issue.feature_label || issue.feature_key
-    : "Awaiting analysis...";
-  const summary =
-    issue?.executive_summary ||
-    issue?.recommendation ||
-    issue?.root_cause?.summary ||
-    "Upload or paste reviews to generate AI-powered product insights and roadmap recommendations.";
-  const rootCause = issue?.root_cause?.summary || "N/A";
-  const action = issue?.action_timeline || "N/A";
-  const risk =
-    issue?.business_risk?.churn_risk_pct !== undefined &&
-    issue?.business_risk?.churn_risk_pct !== null
-      ? `${formatNumber(issue.business_risk.churn_risk_pct, 1)}% churn risk`
-      : "N/A";
-  const modelName =
-    analysisEngine?.provider === "openrouter"
-      ? analysisEngine.model_used ||
-        analysisEngine.requested_model ||
-        "OpenRouter"
-      : analysisEngine?.provider === "heuristic"
-        ? "Local Engine"
-        : "Disconnected";
-
-  return (
-    <div
-      className="panel analysis-snapshot"
-      style={{
-        borderLeft: `4px solid ${hasIssue ? sentimentColor(issue.avg_sentiment) : "var(--border)"}`,
-      }}
-    >
-      <div className="analysis-top">
-        {sourceIcon && (
-          <img
-            src={sourceIcon}
-            alt="Source"
-            style={{
-              width: "48px",
-              height: "48px",
-              borderRadius: "8px",
-              marginRight: "16px",
-            }}
-          />
-        )}
-        <div className="substack">
-          <Badge tone="accent">AI Verdict</Badge>
-          <h2 style={{ marginTop: "8px" }}>{headline}</h2>
-          <p style={{ fontSize: "1.1rem", marginTop: "4px" }}>{summary}</p>
-        </div>
-        <div className="analysis-score">
-          <div className="priority-score">{impactValue}</div>
-          <div className="mini-note">Impact Score</div>
-        </div>
-        <div style={{ marginLeft: 12 }}>
-          <Sparkline
-            values={(issue?.trend_points || issue?.trend || []).slice(-20)}
-            width={140}
-            height={48}
-          />
-        </div>
-      </div>
-
-      <div className="analysis-points">
-        <div className="analysis-point">
-          <strong>Next Step</strong>
-          <span>{action}</span>
-        </div>
-        <div className="analysis-point">
-          <strong>Root Cause</strong>
-          <span>{rootCause}</span>
-        </div>
-        <div className="analysis-point">
-          <strong>Risk Level</strong>
-          <span>{risk}</span>
-        </div>
-        <div className="analysis-point">
-          <strong>AI Engine</strong>
-          <span>{modelName}</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Logo({ size = 32 }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ flexShrink: 0 }}
-    >
-      <rect width="32" height="32" rx="8" fill="var(--accent)" />
-      <path
-        d="M10 10H22M10 16H18M10 22H22"
-        stroke="var(--bg)"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="24"
-        cy="24"
-        r="4"
-        fill="var(--accent-2)"
-        stroke="var(--bg)"
-        strokeWidth="2"
-      />
-    </svg>
-  );
-}
-
-function NavBar({ activeView, onNavigate }) {
-  return (
-    <header className="topbar">
-      <button
-        type="button"
-        className="topbar-brand"
-        onClick={() => onNavigate("home")}
-      >
-        <Logo size={32} />
-        <div className="topbar-copy">
-          <strong>ReviewIQ</strong>
-          <small>AI Intelligence</small>
-        </div>
-      </button>
-
-      <nav className="topbar-nav" aria-label="Primary">
-        {NAV_ITEMS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`topbar-link ${activeView === item.id ? "active" : ""}`}
-            onClick={() => onNavigate(item.id)}
-            aria-current={activeView === item.id ? "page" : undefined}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
-    </header>
-  );
-}
-
-function HomePage({ onNavigate, analysis }) {
-  return (
-    <main
-      className="page home-page"
-      style={{ maxWidth: "900px", margin: "80px auto", textAlign: "center" }}
-    >
-      <section
-        className="substack"
-        style={{ alignItems: "center", gap: "24px" }}
-      >
-        <Logo size={64} />
-        <h1 style={{ fontSize: "3.5rem", letterSpacing: "-0.04em" }}>
-          Turn messy reviews into clear decisions.
-        </h1>
-        <p style={{ fontSize: "1.25rem", maxWidth: "600px", margin: "0 auto" }}>
-          ReviewIQ uses AI to cluster customer feedback into actionable roadmap
-          items. Stop guessing and start fixing what matters most.
-        </p>
-
-        <div
-          className="button-row"
-          style={{ marginTop: "16px", justifyContent: "center" }}
-        >
-          <button
-            type="button"
-            className="button button-primary"
-            style={{ padding: "14px 32px", fontSize: "1.1rem" }}
-            onClick={() => onNavigate("csv")}
-          >
-            Analyze CSV Data
-          </button>
-          <button
-            type="button"
-            className="button"
-            style={{ padding: "14px 32px", fontSize: "1.1rem" }}
-            onClick={() => onNavigate("url")}
-          >
-            Analyze Public URL
-          </button>
-        </div>
-      </section>
-
-      <section
-        className="grid-3"
-        style={{ marginTop: "80px", textAlign: "left" }}
-      >
-        <div className="panel metric-card">
-          <Badge tone="accent">Simple</Badge>
-          <h4 style={{ marginTop: "12px" }}>Upload & Go</h4>
-          <p style={{ fontSize: "0.9rem", marginTop: "4px" }}>
-            No complex setup. Just paste your reviews and get results in
-            seconds.
-          </p>
-          <div style={{ marginTop: 12 }}>
-            <Sparkline
-              values={
-                (analysis?.timeline?.totals &&
-                  analysis.timeline.totals.slice(-12)) ||
-                (analysis?.issues &&
-                  analysis.issues
-                    .slice(0, 12)
-                    .map((i) => i.impact_score || 0)) ||
-                []
-              }
-              width={260}
-              height={48}
-            />
-          </div>
-        </div>
-        <div className="panel metric-card">
-          <Badge tone="accent">Smart</Badge>
-          <h4 style={{ marginTop: "12px" }}>AI-Powered</h4>
-          <p style={{ fontSize: "0.9rem", marginTop: "4px" }}>
-            Advanced NLP detects sentiment, features, and root causes
-            automatically.
-          </p>
-          <div style={{ marginTop: 12 }}>
-            <Sparkline
-              values={
-                (analysis?.timeline?.totals &&
-                  analysis.timeline.totals.slice(-12)) ||
-                (analysis?.issues &&
-                  analysis.issues
-                    .slice(0, 12)
-                    .map((i) => i.impact_score || 0)) ||
-                []
-              }
-              width={260}
-              height={48}
-              color="var(--accent-2)"
-            />
-          </div>
-        </div>
-        <div className="panel metric-card">
-          <Badge tone="accent">Actionable</Badge>
-          <h4 style={{ marginTop: "12px" }}>Clear Next Steps</h4>
-          <p style={{ fontSize: "0.9rem", marginTop: "4px" }}>
-            Don't just see data—see exactly what to fix and why it matters.
-          </p>
-          <div style={{ marginTop: 12 }}>
-            <Sparkline
-              values={
-                (analysis?.timeline?.totals &&
-                  analysis.timeline.totals.slice(-12)) ||
-                (analysis?.issues &&
-                  analysis.issues
-                    .slice(0, 12)
-                    .map((i) => i.impact_score || 0)) ||
-                []
-              }
-              width={260}
-              height={48}
-              color="var(--accent)"
-            />
-          </div>
-        </div>
-      </section>
-    </main>
-  );
 }
 
 function UrlReviewPage({
@@ -863,19 +555,48 @@ function UrlReviewPage({
                       </Badge>
                     </div>
                   </div>
-                  <div className="detail-grid" style={{ marginTop: "16px" }}>
+                  <div
+                    className="detail-grid"
+                    style={{
+                      marginTop: "16px",
+                      gridTemplateColumns: "1fr 320px 420px",
+                    }}
+                  >
                     <DetailBlock heading="Business Risk">
                       <div className="detail-risk">
                         {selectedIssue.business_risk?.churn_risk_pct
                           ? `${formatNumber(selectedIssue.business_risk.churn_risk_pct, 1)}% risk`
                           : "N/A"}
                       </div>
-                    </DetailBlock>
-                    <DetailBlock heading="Evidence">
-                      <div className="detail-evidence">
-                        <strong>Samples</strong>
-                        <div>{selectedIssue.evidence?.length || 0} samples</div>
+                      <div
+                        style={{
+                          marginTop: 8,
+                          fontSize: 13,
+                          color: "var(--muted)",
+                        }}
+                      >
+                        Estimated impacted users:{" "}
+                        {formatNumber(
+                          selectedIssue.business_risk?.churn_risk_pct
+                            ? Math.round(
+                                (selectedIssue.business_risk.churn_risk_pct /
+                                  100) *
+                                  (selectedIssue.mentions || 0 || 0),
+                              )
+                            : 0,
+                        )}
                       </div>
+                    </DetailBlock>
+
+                    <DetailBlock heading="Impact">
+                      <ImpactGraph issue={selectedIssue} />
+                      <div style={{ marginTop: 12 }}>
+                        <AIAnalysisChart issue={selectedIssue} />
+                      </div>
+                    </DetailBlock>
+
+                    <DetailBlock heading="Roadmap">
+                      <Roadmap issue={selectedIssue} />
                     </DetailBlock>
                   </div>
                 </div>
@@ -1127,29 +848,31 @@ function PlayStorePage({
                       </Badge>
                     </div>
                   </div>
-                  <div className="detail-grid" style={{ marginTop: "16px" }}>
+                  <div
+                    className="detail-grid"
+                    style={{
+                      marginTop: "16px",
+                      gridTemplateColumns: "1fr 320px 420px",
+                    }}
+                  >
                     <DetailBlock heading="Root Cause">
                       <div className="detail-root">
                         {selectedIssue.root_cause?.summary || "Analyzing..."}
                       </div>
-                    </DetailBlock>
-                    <DetailBlock heading="Next Step">
-                      <div className="detail-next">
-                        {selectedIssue.action_timeline || "Pending"}
+                      <div style={{ marginTop: 8 }}>
+                        <strong>Next Step</strong>
+                        <div style={{ marginTop: 6, color: "var(--muted)" }}>
+                          {selectedIssue.action_timeline || "Pending"}
+                        </div>
                       </div>
                     </DetailBlock>
-                    <DetailBlock heading="Business Risk">
-                      <div className="detail-risk">
-                        {selectedIssue.business_risk?.churn_risk_pct
-                          ? `${formatNumber(selectedIssue.business_risk.churn_risk_pct, 1)}% risk`
-                          : "N/A"}
-                      </div>
+
+                    <DetailBlock heading="Impact">
+                      <ImpactGraph issue={selectedIssue} />
                     </DetailBlock>
-                    <DetailBlock heading="Evidence">
-                      <div className="detail-evidence">
-                        <strong>Samples</strong>
-                        <div>{selectedIssue.evidence?.length || 0} samples</div>
-                      </div>
+
+                    <DetailBlock heading="Roadmap">
+                      <Roadmap issue={selectedIssue} />
                     </DetailBlock>
                   </div>
                 </div>
@@ -1600,6 +1323,221 @@ function TrendChart({ timeline }) {
   );
 }
 
+function ImpactGraph({ issue }) {
+  const impact = Number(issue?.impact_score || 0);
+  const churn = Number(issue?.business_risk?.churn_risk_pct || 0);
+  const complaintShare = Number(issue?.complaint_share || 0) * 100 || 0;
+  const bars = [
+    { label: "Impact", value: clamp(impact, 0, 100), color: "#f97316" },
+    { label: "Churn Risk", value: clamp(churn, 0, 100), color: "#ff6b5e" },
+    {
+      label: "Complaint %",
+      value: clamp(complaintShare, 0, 100),
+      color: "#60a5fa",
+    },
+  ];
+
+  return (
+    <div style={{ padding: 8 }}>
+      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>
+        Business Impact
+      </div>
+      {bars.map((b) => (
+        <div
+          key={b.label}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            marginBottom: 8,
+          }}
+        >
+          <div style={{ width: 90, fontSize: 13 }}>{b.label}</div>
+          <div
+            style={{
+              flex: 1,
+              height: 12,
+              background: "rgba(15,23,42,0.06)",
+              borderRadius: 6,
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                width: `${b.value}%`,
+                height: "100%",
+                background: b.color,
+              }}
+            />
+          </div>
+          <div style={{ width: 64, textAlign: "right", fontWeight: 600 }}>
+            {formatNumber(b.value, 0)}
+            {b.label === "Complaint %" || b.label === "Churn Risk" ? "%" : ""}
+          </div>
+        </div>
+      ))}
+      <div style={{ marginTop: 8, fontSize: 12, color: "var(--muted)" }}>
+        Interpretation: higher Impact and Churn Risk indicate urgent product
+        action.
+      </div>
+    </div>
+  );
+}
+
+function Roadmap({ issue }) {
+  if (!issue) return null;
+  const priority = issue.priority || "MEDIUM";
+  const immediate =
+    issue.recommendation ||
+    issue.root_cause?.summary ||
+    "Perform triage and hotfix as needed.";
+  const short = issue.action_timeline || "Fix in the next sprint";
+  const evidence = (issue.evidence || [])
+    .slice(0, 3)
+    .map((e) => e.text || e.translated_text || e.evidence || e || "");
+
+  const steps = [
+    { title: "Immediate (0-7 days)", desc: immediate },
+    {
+      title: "Short term (1-3 weeks)",
+      desc: `Implement recommended fixes and run focused QA. ${short}`,
+    },
+    {
+      title: "Mid term (1-2 sprints)",
+      desc: "Ship UX and reliability improvements; add monitoring for regression.",
+    },
+    {
+      title: "Long term (quarter)",
+      desc: "Address systemic root causes, redesign workflows, and measure KPIs.",
+    },
+  ];
+
+  return (
+    <div style={{ padding: 8 }}>
+      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>
+        Roadmap & Actions
+      </div>
+      <div style={{ display: "grid", gap: 8 }}>
+        {steps.map((s) => (
+          <div
+            key={s.title}
+            style={{
+              padding: 10,
+              borderRadius: 8,
+              background: "rgba(15,23,42,0.02)",
+            }}
+          >
+            <div style={{ fontWeight: 700 }}>{s.title}</div>
+            <div style={{ marginTop: 6, color: "var(--muted)" }}>{s.desc}</div>
+          </div>
+        ))}
+
+        <div
+          style={{
+            padding: 10,
+            borderRadius: 8,
+            background: "rgba(96,165,250,0.04)",
+          }}
+        >
+          <div style={{ fontWeight: 700 }}>Actionable Evidence</div>
+          <ul style={{ marginTop: 8, paddingLeft: 16 }}>
+            {evidence.length ? (
+              evidence.map((ev, i) => (
+                <li key={i} style={{ marginBottom: 6 }}>
+                  {ev}
+                </li>
+              ))
+            ) : (
+              <li>N/A</li>
+            )}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AIAnalysisChart({ issue }) {
+  if (!issue) return null;
+  const pos = Number(issue.positive_mentions || 0);
+  const neg = Number(issue.negative_mentions || 0);
+  const total = Number(issue.mentions || issue.count || pos + neg) || 0;
+  const neutral = Math.max(0, total - pos - neg);
+  const pPos = total ? (pos / total) * 100 : 0;
+  const pNeg = total ? (neg / total) * 100 : 0;
+  const pNeu = total ? (neutral / total) * 100 : 0;
+  const donutStyle = {
+    width: 120,
+    height: 120,
+    borderRadius: 9999,
+    background: `conic-gradient(#33d17a 0 ${pPos}%, #8ca0be ${pPos} ${pPos + pNeu}%, #ff6b5e ${pPos + pNeu} 100%)`,
+    display: "inline-block",
+  };
+
+  return (
+    <div style={{ padding: 8, display: "flex", gap: 12, alignItems: "center" }}>
+      <div style={{ textAlign: "center" }}>
+        <div style={donutStyle} aria-hidden />
+        <div style={{ marginTop: 8, fontSize: 12, color: "var(--muted)" }}>
+          Sentiment mix
+        </div>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  background: "#33d17a",
+                  display: "inline-block",
+                  borderRadius: 3,
+                }}
+              />
+              <div>Positive</div>
+            </div>
+            <div style={{ fontWeight: 700 }}>{formatNumber(pPos, 0)}%</div>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  background: "#8ca0be",
+                  display: "inline-block",
+                  borderRadius: 3,
+                }}
+              />
+              <div>Neutral</div>
+            </div>
+            <div style={{ fontWeight: 700 }}>{formatNumber(pNeu, 0)}%</div>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  background: "#ff6b5e",
+                  display: "inline-block",
+                  borderRadius: 3,
+                }}
+              />
+              <div>Negative</div>
+            </div>
+            <div style={{ fontWeight: 700 }}>{formatNumber(pNeg, 0)}%</div>
+          </div>
+        </div>
+        <div style={{ marginTop: 8, fontSize: 12, color: "var(--muted)" }}>
+          Based on {formatNumber(total, 0)} mentions.
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EmotionMap({ items }) {
   if (!items?.length) {
     return (
@@ -1710,66 +1648,110 @@ function ReviewFeed({ items }) {
     );
   }
 
+  const truncate = (text, n = 140) => {
+    if (!text) return "";
+    const t = String(text).trim();
+    return t.length > n ? `${t.slice(0, n).trim()}…` : t;
+  };
+
   return (
     <div className="feed">
       {items.map((item) => {
-        const tone = sentimentTone(item.sentiment_score);
+        // Prefer translated evidence when available
+        const evidenceText =
+          item.translated_text ||
+          item.translated_evidence ||
+          item.text ||
+          item.evidence ||
+          "";
+        const metaPlatform =
+          item.platform || item.source || item.app || "Unknown";
+        const metaDate = formatShortDate(
+          item.date || item.created_at || item.timestamp,
+        );
+        const metaRating = item.rating || item.stars || null;
+        const primaryAspect = (item.aspects && item.aspects[0]) || null;
+
         return (
           <article className="feed-card" key={item.id}>
-            <div className="meta-row">
-              <Badge
-                tone={
-                  tone === "positive"
-                    ? "good"
-                    : tone === "negative"
-                      ? "bad"
-                      : "neutral"
-                }
-              >
-                {item.language}
-              </Badge>
-              <Badge tone="neutral">{item.platform}</Badge>
-              <Badge tone="neutral">{formatShortDate(item.date)}</Badge>
-              {item.rating !== null && item.rating !== undefined ? (
-                <Badge tone="accent">{formatNumber(item.rating, 0)}★</Badge>
-              ) : null}
-            </div>
-            {item.translated_text && item.translated_text !== item.text ? (
-              <div
-                style={{
-                  marginBottom: 8,
-                  background: "rgba(0,0,0,0.02)",
-                  padding: 10,
-                  borderRadius: 8,
-                }}
-              >
-                <div style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
-                  Translation
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "flex-start",
+              }}
+            >
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <Badge
+                  tone={
+                    primaryAspect
+                      ? toneForSeverity(primaryAspect.severity)
+                      : item.sentiment_score >= 0.25
+                        ? "good"
+                        : item.sentiment_score <= -0.25
+                          ? "bad"
+                          : "neutral"
+                  }
+                >
+                  {primaryAspect
+                    ? primaryAspect.feature_label
+                    : item.language || "Unknown"}
+                </Badge>
+                <div style={{ color: "var(--muted)", fontSize: 13 }}>
+                  {metaPlatform}
                 </div>
-                <div style={{ marginTop: 6 }}>{item.translated_text}</div>
+                <div style={{ color: "var(--muted)", fontSize: 13 }}>
+                  {metaDate}
+                </div>
               </div>
-            ) : null}
-            <div className="review-text">{item.text}</div>
-            <div style={{ marginTop: 8 }}>
-              <Badge tone="neutral">{item.language || "Unknown"}</Badge>
-              {item.analysis?.confidence ? (
-                <span style={{ marginLeft: 8, color: "var(--muted)" }}>
-                  Confidence: {Number(item.analysis.confidence).toFixed(2)}
-                </span>
+              {metaRating ? (
+                <div style={{ fontWeight: 700 }}>
+                  {formatNumber(metaRating, 0)}★
+                </div>
               ) : null}
             </div>
-            {item.aspects?.length ? (
-              <div className="chip-row">
-                {item.aspects.map((aspect) => (
+
+            <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.3 }}>
+              {truncate(evidenceText, 220)}
+            </div>
+
+            <div
+              style={{
+                marginTop: 10,
+                display: "flex",
+                gap: 8,
+                alignItems: "center",
+                flexWrap: "wrap",
+              }}
+            >
+              {primaryAspect ? (
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                   <span
-                    key={`${item.id}-${aspect.feature_key}`}
-                    className={`chip tone-${sentimentTone(aspect.sentiment)}`}
+                    className={`chip tone-${sentimentTone(primaryAspect.sentiment)}`}
+                    style={{ padding: "6px 8px" }}
                   >
-                    {aspect.feature_label}
+                    {primaryAspect.feature_label}
                   </span>
-                ))}
-              </div>
-            ) : null}
+                  <div style={{ color: "var(--muted)", fontSize: 12 }}>
+                    Sentiment:{" "}
+                    {primaryAspect.sentiment?.toFixed
+                      ? primaryAspect.sentiment.toFixed(2)
+                      : formatNumber(primaryAspect.sentiment, 2)}{" "}
+                    • Confidence:{" "}
+                    {primaryAspect.confidence?.toFixed
+                      ? primaryAspect.confidence.toFixed(2)
+                      : formatNumber(primaryAspect.confidence, 2)}
+                  </div>
+                </div>
+              ) : null}
+
+              {item.analysis?.confidence ? (
+                <div style={{ color: "var(--muted)", fontSize: 12 }}>
+                  Analysis confidence:{" "}
+                  {Number(item.analysis.confidence).toFixed(2)}
+                </div>
+              ) : null}
+            </div>
           </article>
         );
       })}
@@ -1853,35 +1835,6 @@ function LoadingOverlay({ visible }) {
       <div className="loading-label">Analyzing…</div>
     </div>
   ) : null;
-}
-
-function Sparkline({
-  values = [],
-  width = 120,
-  height = 36,
-  color = "var(--accent)",
-}) {
-  if (!values || !values.length) return <svg width={width} height={height} />;
-  const max = Math.max(...values.map((v) => Number(v) || 0), 1);
-  const padding = 4;
-  const points = buildPoints(values, width, height, padding, max);
-  return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="none"
-    >
-      <polyline
-        fill="none"
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={points}
-      />
-    </svg>
-  );
 }
 
 function App() {
@@ -2392,7 +2345,11 @@ function App() {
 
   return (
     <div className="app-shell">
-      <NavBar activeView={activeView} onNavigate={navigate} />
+      <NavBar
+        activeView={activeView}
+        onNavigate={navigate}
+        navItems={NAV_ITEMS}
+      />
       <div className="ambient-orb orb-a" />
       <div className="ambient-orb orb-b" />
       <div className="ambient-orb orb-c" />
@@ -2890,6 +2847,9 @@ function App() {
                     <div className="grid-2">
                       <Panel title="Trend Timeline">
                         <TrendChart timeline={timeline} />
+                        <div style={{ marginTop: 12 }}>
+                          <AIAnalysisChart issue={selectedIssue} />
+                        </div>
                       </Panel>
                       <Panel title="Emotion Map">
                         <EmotionMap items={emotions} />
